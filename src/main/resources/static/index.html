@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>宝可梦图鉴</title>
+    <style>
+        /*1.整体布局居中*/
+        body{
+            text-align: center;
+            background-color: #f4f4f9;
+            font-family: Arial,sans-serif;
+        }
+
+        input,button,select{
+            padding: 8px 12px;
+            margin: 5px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        button{
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+        }
+
+        button:hover{
+            background-color: #0056b3;
+        }
+
+        /*列表美化*/
+        #pokemon-list{
+            list-style-type: none;
+            padding: 0;
+            max-width: 600px;
+            margin: 20px auto;
+        }
+
+        #pokemon-list li{
+            background-color: white;
+            margin: 8px 0;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /*4.按钮颜色区分*/
+        .edit-btn{
+            background-color: #28a745;
+        }
+        .edit-btn:hover{
+            background-color: #218838;
+        }
+        .delete-btn{
+            background-color: #dc3545;
+        }
+        .delete-btn:hover{
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <h1>宝可梦图鉴</h1>
+    <input type="text" id="new-name" placeholder="精灵名字">
+    <input type="text" id="new-type" placeholder="精灵属性">
+    <button onclick="addPokemon()">新增精灵</button>
+    <button onclick="loadPokemon()">加载精灵列表</button>
+    <select id="type-select" onclick="filterByType()">
+        <option>火</option>
+        <option>电</option>
+        <option>草</option>
+    </select>
+    <button onclick="exportToCSV()">导出为CSV</button>
+
+    <ul id="pokemon-list"></ul>
+    <script>
+        function loadPokemon(){
+            fetch('/pokemon/list')
+                .then(Response => Response.json())
+                .then(result => {
+                    renderPokemonList(result.data);
+                });
+        }
+
+        function addPokemon(){
+            const name = document.getElementById('new-name').value;
+            const type = document.getElementById('new-type').value;
+
+            fetch('/pokemon/add',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({name:name, type: type})
+            })
+                .then(Response=>Response.json())
+                .then(result=>{
+                    alert(result.message);
+                    document.getElementById('new-name').value = ''
+                    document.getElementById('new-type').value = ''
+                    loadPokemon();
+                });
+        }
+
+        function deletePokemon(id,name){
+            if(!confirm('确定要删除['+name+']吗？此操作不可恢复！')){
+                return;
+            }
+
+            fetch('/pokemon/delete/'+id,{
+                method:'DELETE'
+            })
+                .then(Response=>Response.json())
+                .then(result=>{
+                    alert(result.message);
+                    loadPokemon();
+                })
+        }
+
+        function updatePokemon(id,newName,newType){
+            fetch('/pokemon/update',{
+                method:'PUT',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({id:id,name:newName, type: newType})
+            })
+                .then(Response=>Response.json())
+                .then(result=>{
+                    alert(result.message);
+                    loadPokemon();
+                })
+        }
+
+        function filterByType(){
+            const type = document.getElementById('type-select').value;
+
+            fetch('/pokemon/type/'+type)
+                .then(Response=>Response.json())
+                .then(result => {
+                    renderPokemonList(result.data);
+
+                })
+        }
+
+
+        function renderPokemonList(data){
+            const list = document.getElementById('pokemon-list');
+            list.innerHTML = '';
+            data.forEach(pokemon => {
+                const item = document.createElement('li');
+                item.textContent = pokemon.name + " - " + pokemon.type + ' ';
+
+                //修改按钮
+                const editBtn = document.createElement('button');
+                editBtn.textContent = '修改';
+                editBtn.className = 'edit-btn'//给按钮加上class属性
+
+                editBtn.onclick = function (){
+                    const newName = prompt('请输入新的名字：',pokemon.name);
+                    const newType = prompt('请输入新的属性：',pokemon.type);
+                    if(newName && newType){
+                        updatePokemon(pokemon.id,newName,newType);
+                    }
+                };
+
+
+                //删除按钮
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = '删除';
+                deleteBtn.className = 'delete-btn'
+
+                deleteBtn.onclick = function (){
+                    deletePokemon(pokemon.id,pokemon.name);
+                }
+
+                item.appendChild(editBtn);//把修改按钮挂上去
+                item.appendChild(deleteBtn);
+                list.appendChild(item);
+
+
+            })
+        }
+
+
+        function exportToCSV(){
+            //1.拿到当前页面上的精灵列表
+            const list = document.getElementById('pokemon-list');
+            const items = list.getElementsByTagName('li');
+
+            //2.构建CSV内容（表头+数据）
+            let csvContent = '名字,属性\n';
+
+            for(let item of items){
+                //拿到列表项的文字，比如“皮卡丘”-电 修改删除
+                const fullText = item.textContent || '';
+                //用 ‘-’分割成【名字，属性+按钮文字】
+                const parts = fullText.split(' - ');
+                if(parts.length >= 2){
+                    const name = parts[0].trim(); //皮卡丘
+                    //属性后面可能跟着按钮文字，要去掉
+                    const type = parts[1].split(' ')[0].trim();
+                    csvContent += name + ','+type+'\n';
+                }
+            }
+
+            //3. 创建blob并触发下载（处理中文乱码）
+            const blob = new Blob(['\uFEFF'+csvContent],{type:'text/csv;charset=utf-8;'});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'pokemon-list.csv';
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+
+</body>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaodi.pokemon_backend.mapper.PokemonMapper">
+    <select id="selectByType" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT * FROM pokemon_list WHERE type = #{type}
+    </select>
+
+    <select id="selectByName" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT * FROM pokemon_list WHERE name LIKE CONCAT('%',#{name},'%')
+    </select>
+
+    <select id="selectById" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT * FROM pokemon_list WHERE id = #{id}
+    </select>
+
+    <select id="selectByLimit" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT * FROM pokemon_list LIMIT 5 OFFSET #{page}
+    </select>
+
+    <select id="selectByTrainerOwnPok" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT p.id, p.name, p.type, p.trainer_id
+        FROM pokemon_list p
+                 JOIN trainers t ON p.trainer_id = t.id
+        WHERE t.id = #{id};
+    </select>
+
+    <select id="selectByPage" resultType="com.xiaodi.pokemon_backend.entity.Pokemon">
+        SELECT * FROM pokemon_list LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>
